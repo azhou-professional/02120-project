@@ -10,3 +10,4 @@
 {"type":"last-prompt","leafUuid":"908548c3-afef-4534-84b7-d639b838c088","sessionId":"2286aba8-0a51-4f68-94bc-7d04f0088cd3"}
 {"type":"cost-state","sessionId":"2286aba8-0a51-4f68-94bc-7d04f0088cd3","totalCostUSD":0,"totalAPIDuration":0,"totalAPIDurationWithoutRetries":0,"totalToolDuration":0,"totalLinesAdded":0,"totalLinesRemoved":0,"totalDuration":180047,"startTime":1795193844158,"modelUsage":{},"hasUnknownModelCost":false}
 {"type":"atis-latch","atis":"","sessionId":"2286aba8-0a51-4f68-94bc-7d04f0088cd3"}
+{"type":"cost-state","sessionId":"2286aba8-0a51-4f68-94bc-7d04f0088cd3","totalCostUSD":0,"totalAPIDuration":0,"totalAPIDurationWithoutRetries":0,"totalToolDuration":0,"totalLinesAdded":0,"totalLinesRemoved":0,"totalDuration":359354,"startTime":1795193844158,"modelUsage":{},"hasUnknownModelCost":false}

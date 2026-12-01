@@ -371,6 +371,7 @@ export function initConstellation(api, hooks) {
     $("cs-geo-fields").hidden = !geo;
     $("cs-ell-fields").hidden = geo || !ell;
     $("cs-ell").disabled = geo || locked;
+    $("cs-ell-why").hidden = !geo;                      // say why Elliptical is greyed out (not a lock)
     $("cs-alt-label").textContent = ell ? "Perigee alt. (km)" : "Altitude (km)";
     const r = JSON.parse(api.orbit_from_form(JSON.stringify(satelliteParams())));
     if (r.ok) {

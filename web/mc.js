@@ -2,6 +2,7 @@
 // All statistics are computed in Python (sim/montecarlo.py); this file only asks and draws.
 import { drawBars, barAt } from "./histogram.js";
 import { legendGradient, cssColor, FADE, UNDEFINED_RGB } from "./trialcolors.js";
+import { queuedSwitch } from "./queued.js";
 
 const CHUNK = 20000;          // trials per request when not visualizing
 const MAX_VIZ_CHUNK = 4000;   // cap on trials per request when visualizing
@@ -117,7 +118,12 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
         `The window is ${f(days / lcm.days, 2)} repeat cycles.`
       : `No common repeat period: ${lcm.reason}.${$("mc-lcm").checked ? " Using the typed window." : ""}`;
   }
-  $("mc-lcm").addEventListener("change", refreshWindow);
+  // The run copies its window when it starts, so during a run this switch is queued (queued.js): flipping
+  // it now would rewrite the window box while the run still uses the old window.
+  const lcmSwitch = queuedSwitch("mc-lcm", {
+    apply: refreshWindow,
+    runUses: (on) => (on ? "the common repeat period" : "the typed window"),
+  });
   $("mc-window").addEventListener("input", refreshWindow);
 
   // ---- run control ---------------------------------------------------------------------
@@ -163,7 +169,8 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
 
   function setRunning(running) {
     $("mc-run").textContent = running ? "Cancel" : "Run";
-    for (const id of ["mc-n", "mc-preset", "mc-seed", "mc-pdop", "mc-window", "mc-lcm"]) $(id).disabled = running;
+    for (const id of ["mc-n", "mc-preset", "mc-seed", "mc-pdop", "mc-window"]) $(id).disabled = running;
+    if (running) lcmSwitch.lock(); else lcmSwitch.unlock();
     onRunState(running);
     if (!running) refreshWindow();                           // the window box stays locked if "common period" is on
   }

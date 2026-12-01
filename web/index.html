@@ -9,6 +9,9 @@
   :root {
     --bg: #0f1419; --panel: #171d25; --line: #2a3441; --text: #dfe6ee; --muted: #8b98a8;
     --accent: #4fc3f7;
+    --on: #f7d74f;      /* switch "on": split complement of --accent (hue +210°), 11.9:1 on --panel */
+    --on-ink: #06222e;  /* knob drawn on --on */
+    --warn: #ffb74d;    /* warnings (queued changes), 9.8:1 on --panel */
   }
   * { box-sizing: border-box; }
   button, input, select, progress { border-radius: 0; }     /* square corners everywhere (circles set 50% below) */
@@ -113,7 +116,24 @@
   .tab.active { color: var(--text); border-bottom-color: var(--accent); }
   [hidden] { display: none !important; }
   .row label.chk { width: auto; color: var(--text); display: flex; gap: 6px; align-items: center; }
-  input[type=checkbox] { width: auto; }
+  /* Plain checkboxes (constellation list): a bit bigger, in the "on" colour. */
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--on); cursor: pointer; }
+  /* On/off switches: still a real <input type="checkbox" role="switch">, only drawn differently.
+     Off: dark track with a grey outline (the outline gives the 3:1 contrast a control needs), grey knob on the left.
+     On: gold track, dark knob on the right. Square corners, like the rest of the page. */
+  input.switch { appearance: none; -webkit-appearance: none; position: relative; width: 32px; height: 18px;
+                 border: 1px solid var(--muted); background: var(--line); transition: background-color .15s, border-color .15s; }
+  input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+                         background: var(--muted); transition: transform .15s, background-color .15s; }
+  input.switch:checked { background: var(--on); border-color: var(--on); }
+  input.switch:checked::before { transform: translateX(14px); background: var(--on-ink); }
+  input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    input.switch, input.switch::before { transition: none; }
+  }
+  .q-lock { color: var(--muted); flex: none; }
+  .queued { color: var(--warn); font-size: 12px; margin: 2px 0 6px; }
+  .queued:empty { margin: 0; }
   input:disabled, button:disabled { opacity: .5; cursor: not-allowed; }
   #mc-rate-num, #mc-snap-num { width: 84px; flex: none; }
   #mc-n { width: 110px; flex: none; }
@@ -213,10 +233,11 @@
         <div class="row"><label for="cs-lon">Longitude (°E)</label><input id="cs-lon" type="number" step="any" value="0"></div>
       </div>
       <div class="row">
-        <label class="chk"><input id="cs-ell" type="checkbox"> Elliptical</label>
-        <label class="chk"><input id="cs-geo" type="checkbox"> Geostationary</label>
+        <label class="chk"><input id="cs-ell" type="checkbox" class="switch" role="switch"> Elliptical</label>
+        <label class="chk"><input id="cs-geo" type="checkbox" class="switch" role="switch"> Geostationary</label>
       </div>
-      <div class="row"><label for="cs-color">Colour</label><label class="chk"><input id="cs-color-random" type="checkbox" checked> random</label><input id="cs-color" type="color" class="pick big" value="#ffffff" aria-label="Chosen colour"></div>
+      <div class="msg" id="cs-ell-why" hidden>Elliptical does not apply: geostationary orbits are circular.</div>
+      <div class="row"><label for="cs-color">Colour</label><label class="chk"><input id="cs-color-random" type="checkbox" class="switch" role="switch" checked> random</label><input id="cs-color" type="color" class="pick big" value="#ffffff" aria-label="Chosen colour"></div>
       <div class="msg" id="cs-msg"></div>
       <div class="row"><button id="cs-add">Add satellite</button></div>
 
@@ -229,7 +250,7 @@
         <div class="row"><label for="cs-w-alt">Altitude (km)</label><input id="cs-w-alt" type="number" step="any" value="1200"></div>
         <div class="row"><label for="cs-w-inc">Inclination (°)</label><input id="cs-w-inc" type="number" step="any" value="87"></div>
       </div>
-      <div class="row"><label for="cs-w-color">Colour</label><label class="chk"><input id="cs-w-color-random" type="checkbox" checked> random</label><input id="cs-w-color" type="color" class="pick big" value="#ffffff" aria-label="Chosen colour"></div>
+      <div class="row"><label for="cs-w-color">Colour</label><label class="chk"><input id="cs-w-color-random" type="checkbox" class="switch" role="switch" checked> random</label><input id="cs-w-color" type="color" class="pick big" value="#ffffff" aria-label="Chosen colour"></div>
       <div class="msg" id="cs-w-msg"></div>
       <div class="row"><button id="cs-w-add">Add Walker T/P/F</button></div>
 
@@ -307,11 +328,13 @@
         <select id="mc-dop"><option value="gdop">GDOP</option><option value="pdop" selected>PDOP</option>
           <option value="hdop">HDOP</option><option value="vdop">VDOP</option><option value="tdop">TDOP</option></select></div>
       <div class="row"><label for="mc-window">Window (days)</label><input id="mc-window" type="number" min="0.01" max="36500" step="any" value="365"></div>
-      <div class="row"><label class="chk"><input id="mc-lcm" type="checkbox"> Use the common repeat period of the satellites (approximate LCM)</label></div>
+      <div class="row"><label class="chk"><input id="mc-lcm" type="checkbox" class="switch" role="switch"> Use the common repeat period of the satellites (approximate LCM)</label>
+        <svg class="q-lock" id="mc-lcm-lock" hidden viewBox="0 0 12 14" width="11" height="13" role="img" aria-label="This run keeps its setting. A change here applies when the run ends."><title>This run keeps its setting. A change here applies when the run ends.</title><rect x="1" y="6" width="10" height="8" fill="currentColor"/><path d="M3.2 6V4.2a2.8 2.8 0 0 1 5.6 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+      <div class="queued" id="mc-lcm-queued" role="status"></div>
       <div class="msg" id="mc-window-info"></div>
 
       <h2>Show trials on the globe</h2>
-      <div class="row"><label class="chk"><input id="mc-viz" type="checkbox"> Visualize trials (each flash lasts 0.5 s)</label></div>
+      <div class="row"><label class="chk"><input id="mc-viz" type="checkbox" class="switch" role="switch"> Visualize trials (each flash lasts 0.5 s)</label></div>
       <div class="row"><label for="mc-rate">Trials/s</label>
         <input id="mc-rate" type="range" min="0" max="1000" value="697" disabled>
         <input id="mc-rate-num" type="number" min="1" max="2000" step="1" value="200" disabled></div>
@@ -371,7 +394,9 @@
       <div class="sub">A receiver at the bottom of a cone-shaped valley: the walls rise to the same angle in every
         direction, so any satellite lower than that angle is hidden. Used by the Live view and the Monte Carlo.
         On the globe, sight lines to hidden satellites are drawn red and dashed.</div>
-      <div class="row"><label class="chk"><input id="tr-on" type="checkbox"> Valley / obstacles</label></div>
+      <div class="row"><label class="chk"><input id="tr-on" type="checkbox" class="switch" role="switch"> Valley / obstacles</label>
+        <svg class="q-lock" id="tr-on-lock" hidden viewBox="0 0 12 14" width="11" height="13" role="img" aria-label="This run keeps its setting. A change here applies when the run ends."><title>This run keeps its setting. A change here applies when the run ends.</title><rect x="1" y="6" width="10" height="8" fill="currentColor"/><path d="M3.2 6V4.2a2.8 2.8 0 0 1 5.6 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+      <div class="queued" id="tr-on-queued" role="status"></div>
       <div class="row"><label for="tr-angle">Wall angle (°)</label>
         <input id="tr-angle" type="range" min="0" max="80" step="1" value="20" disabled>
         <input id="tr-angle-num" type="number" min="0" max="80" step="0.5" value="20" disabled></div>
@@ -401,7 +426,7 @@
       <div class="msg" id="cmp-recompute-msg"></div>
 
       <h2>PDOP map on the globe</h2>
-      <div class="row"><label class="chk"><input id="cmp-map" type="checkbox"> Show</label>
+      <div class="row"><label class="chk"><input id="cmp-map" type="checkbox" class="switch" role="switch"> Show</label>
         <select id="cmp-map-source"><option value="real">Selected week, real almanac</option><option value="ideal">Ideal Walker 24/6/1</option></select></div>
       <div class="legend"><div class="bar" id="cmp-legend"></div>
         <div class="scale"><span>PDOP 1.5</span><span>6</span></div>
@@ -414,9 +439,9 @@
     <section id="tab-set" hidden>
       <div class="sub">What the globe shows. These change only the picture, never a result.</div>
       <h2>Sun and Moon</h2>
-      <div class="row"><label class="chk"><input id="set-sun" type="checkbox" checked> Show the Sun</label></div>
-      <div class="row"><label class="chk"><input id="set-moon" type="checkbox" checked> Show the Moon</label></div>
-      <div class="row"><label class="chk"><input id="set-sunlight" type="checkbox" checked> Light the scene from the Sun (day and night, the Moon's phase)</label></div>
+      <div class="row"><label class="chk"><input id="set-sun" type="checkbox" class="switch" role="switch" checked> Show the Sun</label></div>
+      <div class="row"><label class="chk"><input id="set-moon" type="checkbox" class="switch" role="switch" checked> Show the Moon</label></div>
+      <div class="row"><label class="chk"><input id="set-sunlight" type="checkbox" class="switch" role="switch" checked> Light the scene from the Sun (day and night, the Moon's phase)</label></div>
       <div class="msg">Both are placed for the date and time in the Live tab. The Moon is drawn at its true distance
         (about 60 Earth radii) and size: turn the view toward it to find it. The Sun is shown in its true direction
         at its true apparent size (0.53°), but much closer than it really is.</div>

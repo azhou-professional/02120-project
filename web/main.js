@@ -9,6 +9,7 @@ import { initCompare } from "./compare.js";
 import { loadLandMask, loadEarthColors } from "./earth.js";
 import { loadMoonAlbedo } from "./moon.js";
 import { initLearning } from "./learning.js";
+import { queuedSwitch } from "./queued.js";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 86400;
@@ -143,11 +144,13 @@ async function main() {
 
   // While a Monte Carlo run is going, the live view belongs to the run: the time, the receiver and the
   // constellation cannot be changed, and about once a second the view jumps to one of the run's trials.
+  // The valley switch can still be flipped, but the change is queued until the run ends (queued.js).
   function setRunLocked(on) {
     featured = null;
     if (on) { playing = false; $("play").textContent = "Play"; }
-    for (const id of ["lat", "lon", "date", "time", "play", "speed", "tr-on"]) $(id).disabled = on;
+    for (const id of ["lat", "lon", "date", "time", "play", "speed"]) $(id).disabled = on;
     $("tr-angle").disabled = $("tr-angle-num").disabled = on || !$("tr-on").checked;
+    if (on) terrainSwitch.lock(); else terrainSwitch.unlock();       // unlock applies a queued change
     $("live-lock-note").hidden = !on;
     $("live-lock-note").textContent = "Monte Carlo run in progress: the time and receiver follow its trials.";
     cons.setLocked(on);
@@ -198,10 +201,11 @@ async function main() {
   // ---- terrain (Stage 4) ---------------------------------------------------------------------------
   // A cone-shaped valley: one blocking angle in every direction. Python applies it to the live view;
   // the Monte Carlo gets the same angle as its elevation mask.
-  const terrainAngle = () => {
+  const wallAngle = () => {
     const v = parseFloat($("tr-angle-num").value);
-    return $("tr-on").checked && Number.isFinite(v) ? Math.min(80, Math.max(0, v)) : 0;
+    return Number.isFinite(v) ? Math.min(80, Math.max(0, v)) : 0;
   };
+  const terrainAngle = () => ($("tr-on").checked ? wallAngle() : 0);
   function applyTerrain() {
     const on = $("tr-on").checked;
     $("tr-angle").disabled = $("tr-angle-num").disabled = !on;
@@ -211,7 +215,10 @@ async function main() {
     $("tr-msg").textContent = on ? `Satellites below ${angle}° elevation are hidden in every direction.` : "Open sky: every satellite above the horizon can be used.";
     dirty = true;
   }
-  $("tr-on").addEventListener("change", applyTerrain);
+  const terrainSwitch = queuedSwitch("tr-on", {
+    apply: applyTerrain,
+    runUses: (on) => (on ? `the valley with ${wallAngle()}° walls` : "open sky (no valley)"),
+  });
   $("tr-angle").addEventListener("input", () => { $("tr-angle-num").value = $("tr-angle").value; applyTerrain(); });
   $("tr-angle-num").addEventListener("input", () => { $("tr-angle").value = $("tr-angle-num").value; applyTerrain(); });
   applyTerrain();
