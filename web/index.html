@@ -63,6 +63,8 @@
   .grow { flex: 1; }
   .msg { font-size: 12px; min-height: 18px; color: var(--muted); margin: 4px 0; }
   .msg.err { color: #ff8a80; }
+  #tab-about p { font-size: 13px; line-height: 1.5; margin: 4px 0 10px; }
+  #tab-about a { color: var(--accent); }
   #tab-mc .row label:not(.chk) { width: 96px; }
   #tab-tr .row label:not(.chk) { width: 96px; }
   #tr-angle-num { width: 84px; flex: none; }
@@ -270,6 +272,7 @@
       <button class="tab" id="tab-btn-tr" role="tab" aria-selected="false">Terrain</button>
       <button class="tab" id="tab-btn-cmp" role="tab" aria-selected="false">Compare</button>
       <button class="tab" id="tab-btn-set" role="tab" aria-selected="false">Settings</button>
+      <button class="tab" id="tab-btn-about" role="tab" aria-selected="false">About</button>
       <button class="tab" id="tab-btn-learn" role="tab" aria-selected="false" aria-controls="learn">Learning</button>
     </div>
 
@@ -447,6 +450,29 @@
       <div class="msg">Both are placed for the date and time in the Live tab. The Moon is drawn at its true distance
         (about 60 Earth radii) and size: turn the view toward it to find it. The Sun is shown in its true direction
         at its true apparent size (0.53°), but much closer than it really is.</div>
+    </section>
+    <section id="tab-about" hidden>
+      <div class="sub">Final project for CMU 02-120 <i>Programming for Scientists</i> (Fall 2026), by Acchs Zhou.</div>
+      <h2>Links</h2>
+      <p><a href="https://github.com/azhou-professional/02120-project" target="_blank" rel="noopener">GitHub repository</a>
+        (code, tests, and build journal)<br>
+        <a href="https://acchs.me/candle/CMUPublic/02-120_ProjectVideo.mp4" target="_blank" rel="noopener">Video demo</a>
+        (under 5 minutes)</p>
+      <h2>The question</h2>
+      <p>How many GPS satellites can a user on Earth's surface see, and how good is their position fix? A receiver
+        solves for x, y, z and its own clock error, so it needs at least 4 satellites. The quality of the fix depends
+        on their geometry, measured by the dilution of precision (DOP). The app also shows how much quality drops
+        when satellites fail or terrain blocks part of the sky.</p>
+      <h2>How it answers it</h2>
+      <p>A 3-D globe with orbiting constellations (the nominal 24-satellite, 6-plane GPS, real almanacs, or your own),
+        a live sky plot and DOP for one receiver, and a Monte Carlo over random times and places on Earth.</p>
+      <h2>How it is checked</h2>
+      <p>Against analytic single-satellite coverage, hand-computed DOP (Langley 1999), and published GPS performance
+        figures. See the Compare and Learning tabs.</p>
+      <h2>Built with AI</h2>
+      <p>The code was written with Claude (Anthropic's Claude Code) as a collaborator. The author set the questions,
+        made the design decisions, and checked the results. The full Claude session logs and git history are kept
+        in the repository's <code>journal/</code> folder.</p>
     </section>
   </aside>
 </main>

@@ -76,7 +76,7 @@ function satelliteInfoHtml(s, i) {
          `<div style="color:var(--muted);margin-top:4px">Click to switch ${s.enabled[i] ? "off" : "on"}</div>`;
 }
 
-const TABS = ["live", "mc", "cs", "tr", "cmp", "set"];
+const TABS = ["live", "mc", "cs", "tr", "cmp", "set", "about"];
 
 // Side view of the cone-shaped valley: the receiver at the bottom, walls at the blocking angle, the
 // hidden part of the sky shaded. Purely a picture; the numbers come from Python.
