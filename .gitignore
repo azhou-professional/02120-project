@@ -9,3 +9,6 @@ __pycache__/
 
 # Reference papers (PDFs stay local; see papers.txt for links)
 paper/
+
+# Local script to resume a saved Claude Code chat
+saved.sh
