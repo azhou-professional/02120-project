@@ -1,5 +1,7 @@
 https://02120-project-lyart.vercel.app/
 
+[Explanation Video](https://acchs.me/candle/CMUPublic/02-120_ProjectVideo.mp4)
+
 # GPS coverage and dilution of precision (DOP) simulator
 
 A web simulation that answers: **how many GPS satellites can a user on the surface of the Earth
