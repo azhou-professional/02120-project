@@ -9,7 +9,7 @@ import { initCompare } from "./compare.js";
 import { loadLandMask, loadEarthColors } from "./earth.js";
 import { loadMoonAlbedo } from "./moon.js";
 import { initLearning } from "./learning.js";
-import { queuedSwitch } from "./queued.js";
+import { queuedSetting, lockIcon } from "./queued.js";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 86400;
@@ -142,15 +142,23 @@ async function main() {
     if (document.activeElement !== $("date")) $("date").value = dateText(t);
   }
 
-  // While a Monte Carlo run is going, the live view belongs to the run: the time, the receiver and the
-  // constellation cannot be changed, and about once a second the view jumps to one of the run's trials.
-  // The valley switch can still be flipped, but the change is queued until the run ends (queued.js).
+  // While a Monte Carlo run is going, the live view belongs to the run: the time follows its trials, so the
+  // date, time and Play are locked. The receiver, the speed and the valley can still be changed, but the
+  // change is queued until the run ends (queued.js). The constellation locks itself (constellation.js).
+  const liveQueue = queuedSetting({ ids: ["lat", "lon"], warnId: "live-queued",
+                                    note: "Until then the globe shows the run's trials." });
+  const speedQueue = queuedSetting({ ids: ["speed"], warnId: "speed-queued" });
+  $("time-lock-note").prepend(lockIcon("Locked while a Monte Carlo run is in progress"));
   function setRunLocked(on) {
     featured = null;
     if (on) { playing = false; $("play").textContent = "Play"; }
-    for (const id of ["lat", "lon", "date", "time", "play", "speed"]) $(id).disabled = on;
-    $("tr-angle").disabled = $("tr-angle-num").disabled = on || !$("tr-on").checked;
-    if (on) terrainSwitch.lock(); else terrainSwitch.unlock();       // unlock applies a queued change
+    for (const id of ["date", "time", "play"]) $(id).disabled = on;
+    $("time-lock-note").hidden = !on;
+    for (const q of [liveQueue, speedQueue, terrainQueue]) {
+      if (on) q.lock();
+      else if (q.unlock()) dirty = true;                             // a queued receiver or speed: redraw
+    }
+    if (!on) applyTerrain();                                         // a queued valley takes effect now
     $("live-lock-note").hidden = !on;
     $("live-lock-note").textContent = "Monte Carlo run in progress: the time and receiver follow its trials.";
     cons.setLocked(on);
@@ -180,7 +188,7 @@ async function main() {
     (lat, lon) => {
       $("lat").value = lat.toFixed(2);
       $("lon").value = lon.toFixed(2);
-      dirty = true;
+      if (liveQueue.running) liveQueue.update(); else dirty = true;
     },
     (i, x, y) => { Object.assign(hover, { i, x, y }); renderTip(); },
     land,
@@ -206,21 +214,26 @@ async function main() {
     return Number.isFinite(v) ? Math.min(80, Math.max(0, v)) : 0;
   };
   const terrainAngle = () => ($("tr-on").checked ? wallAngle() : 0);
+  // The wall angle can only be set while the valley is switched on (also during a run, when both are queued).
+  const syncAngleEnabled = () => { $("tr-angle").disabled = $("tr-angle-num").disabled = !$("tr-on").checked; };
   function applyTerrain() {
     const on = $("tr-on").checked;
-    $("tr-angle").disabled = $("tr-angle-num").disabled = !on;
+    syncAngleEnabled();
     const angle = terrainAngle();
     api.set_terrain(on ? JSON.stringify({ type: "cone", angle_deg: angle }) : "null");
     drawValley($("tr-diagram"), on, angle);
     $("tr-msg").textContent = on ? `Satellites below ${angle}° elevation are hidden in every direction.` : "Open sky: every satellite above the horizon can be used.";
     dirty = true;
   }
-  const terrainSwitch = queuedSwitch("tr-on", {
-    apply: applyTerrain,
-    runUses: (on) => (on ? `the valley with ${wallAngle()}° walls` : "open sky (no valley)"),
+  const valleyWords = (run) => (run["tr-on"] ? `the valley with ${run["tr-angle-num"]}° walls` : "open sky (no valley)");
+  const terrainQueue = queuedSetting({
+    ids: ["tr-on", "tr-angle-num"], warnId: "tr-queued",
+    describe: { "tr-on": (v, run) => valleyWords(run), "tr-angle-num": (v, run) => valleyWords(run) },
   });
-  $("tr-angle").addEventListener("input", () => { $("tr-angle-num").value = $("tr-angle").value; applyTerrain(); });
-  $("tr-angle-num").addEventListener("input", () => { $("tr-angle").value = $("tr-angle-num").value; applyTerrain(); });
+  const terrainChanged = () => { if (terrainQueue.running) terrainQueue.update(); else applyTerrain(); };
+  $("tr-on").addEventListener("change", () => { syncAngleEnabled(); terrainChanged(); });
+  $("tr-angle").addEventListener("input", () => { $("tr-angle-num").value = $("tr-angle").value; terrainChanged(); });
+  $("tr-angle-num").addEventListener("input", () => { $("tr-angle").value = $("tr-angle-num").value; terrainChanged(); });
   applyTerrain();
 
   mc = initMonteCarlo(globe, {
@@ -235,8 +248,9 @@ async function main() {
   });
 
   function refresh() {
-    const lat = featured ? featured.lat : Math.max(-90, Math.min(90, parseFloat($("lat").value)));
-    const lon = featured ? featured.lon : parseFloat($("lon").value);
+    // liveQueue.value: during a run, the receiver as it was when the run started (a typed change is queued)
+    const lat = featured ? featured.lat : Math.max(-90, Math.min(90, parseFloat(liveQueue.value("lat"))));
+    const lon = featured ? featured.lon : parseFloat(liveQueue.value("lon"));
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
 
     const snap = cons.decorate(JSON.parse(api.snapshot(lat, lon, t)));   // add labels and colours
@@ -259,7 +273,8 @@ async function main() {
       `<td>${s.az.toFixed(1)}</td><td>${s.el.toFixed(1)}</td></tr>`).join("");
   }
 
-  for (const id of ["lat", "lon"]) $(id).addEventListener("input", () => { dirty = true; });
+  for (const id of ["lat", "lon"]) $(id).addEventListener("input", () => { if (liveQueue.running) liveQueue.update(); else dirty = true; });
+  $("speed").addEventListener("change", () => { if (speedQueue.running) speedQueue.update(); });   // speed is read while playing
   // The slider sets the time of day (UTC) within the current date; Play runs on past midnight. Holding
   // the slider at either end keeps the time going into the next (or previous) days, faster the longer
   // it is held (see frame()). The date picker changes the date and keeps the time of day.

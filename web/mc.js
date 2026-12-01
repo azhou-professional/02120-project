@@ -2,7 +2,7 @@
 // All statistics are computed in Python (sim/montecarlo.py); this file only asks and draws.
 import { drawBars, barAt } from "./histogram.js";
 import { legendGradient, cssColor, FADE, UNDEFINED_RGB } from "./trialcolors.js";
-import { queuedSwitch } from "./queued.js";
+import { queuedSetting } from "./queued.js";
 
 const CHUNK = 20000;          // trials per request when not visualizing
 const MAX_VIZ_CHUNK = 4000;   // cap on trials per request when visualizing
@@ -105,12 +105,14 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
     return 86400 * (Number.isFinite(days) ? Math.min(MAX_WINDOW_DAYS, Math.max(MIN_WINDOW_DAYS, days)) : DEFAULT_WINDOW_DAYS);
   }
 
+  // During a run this does nothing: the run copied its window when it started, and the window box and the
+  // LCM switch may hold queued changes for the next run. setRunning(false) calls it once the run ends.
   function refreshWindow() {
+    if (run && !run.finished) return;
     const elements = getElements();
     lcm = elements.length > 0 ? JSON.parse(api.common_period(JSON.stringify(elements)))
                               : { found: false, reason: "no satellites are switched on" };
-    const running = run && !run.finished;
-    $("mc-window").disabled = running || useLcm();
+    $("mc-window").disabled = useLcm();
     if (useLcm()) $("mc-window").value = String(+lcm.days.toFixed(4));
     const days = windowSeconds() / 86400;
     $("mc-window-info").textContent = lcm.found
@@ -118,13 +120,27 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
         `The window is ${f(days / lcm.days, 2)} repeat cycles.`
       : `No common repeat period: ${lcm.reason}.${$("mc-lcm").checked ? " Using the typed window." : ""}`;
   }
-  // The run copies its window when it starts, so during a run this switch is queued (queued.js): flipping
-  // it now would rewrite the window box while the run still uses the old window.
-  const lcmSwitch = queuedSwitch("mc-lcm", {
-    apply: refreshWindow,
-    runUses: (on) => (on ? "the common repeat period" : "the typed window"),
+  // The run settings. A run copies them when it starts (startRun), so during a run a change is queued for
+  // the next run (queued.js) and the warning line says what the current run still uses.
+  const runQueue = queuedSetting({
+    ids: ["mc-n", "mc-seed", "mc-pdop", "mc-window", "mc-lcm"], warnId: "mc-queued",
+    describe: {
+      "mc-n": (v) => `${(+v).toLocaleString()} trials`,
+      "mc-seed": (v) => (v.trim() === "" ? "a random seed" : `seed ${v.trim()}`),
+      "mc-pdop": (v) => `PDOP ≤ ${v}`,
+      "mc-window": (v) => `a ${v}-day window`,
+      "mc-lcm": (on) => (on ? "the common repeat period" : "the typed window"),
+    },
   });
-  $("mc-window").addEventListener("input", refreshWindow);
+  // Each input: during a run, only refresh the warning; otherwise do what the input normally does.
+  const whenIdle = (apply) => () => { if (runQueue.running) runQueue.update(); else apply(); };
+  $("mc-n").addEventListener("input", whenIdle(() => {}));
+  $("mc-seed").addEventListener("input", whenIdle(() => {}));
+  $("mc-window").addEventListener("input", whenIdle(refreshWindow));
+  $("mc-lcm").addEventListener("change", () => {
+    if (runQueue.running) $("mc-window").disabled = useLcm();     // the box is not used once LCM is on
+    whenIdle(refreshWindow)();
+  });
 
   // ---- run control ---------------------------------------------------------------------
   function startRun() {
@@ -169,10 +185,10 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
 
   function setRunning(running) {
     $("mc-run").textContent = running ? "Cancel" : "Run";
-    for (const id of ["mc-n", "mc-preset", "mc-seed", "mc-pdop", "mc-window"]) $(id).disabled = running;
-    if (running) lcmSwitch.lock(); else lcmSwitch.unlock();
+    if (running) runQueue.lock();
+    else if (runQueue.unlock()) updateLegend();             // a queued PDOP limit: redraw the legend for it
     onRunState(running);
-    if (!running) refreshWindow();                           // the window box stays locked if "common period" is on
+    if (!running) refreshWindow();                           // applies a queued window / LCM; the box stays locked if LCM is on
   }
 
   // Pacing loop. Without visualization: back-to-back big chunks (as fast as the worker goes).
@@ -229,6 +245,7 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
   $("mc-preset").addEventListener("change", () => {
     if ($("mc-preset").value) $("mc-n").value = $("mc-preset").value;
     $("mc-preset").value = "";
+    if (runQueue.running) runQueue.update();
   });
   $("mc-dop").addEventListener("change", () => {
     if (run && run.started) worker.postMessage({ cmd: "summary", runId: run.id, dopType: $("mc-dop").value });
@@ -244,7 +261,7 @@ export function initMonteCarlo(globe, { getElements, getMaskDeg, api, onRunState
     $("mc-legend-undef").style.background = cssColor(UNDEFINED_RGB);
   }
   updateLegend();
-  $("mc-pdop").addEventListener("input", updateLegend);
+  $("mc-pdop").addEventListener("input", whenIdle(updateLegend));     // during a run the legend keeps the run's limit
 
   // ---- results ---------------------------------------------------------------------------
   function render(s) {

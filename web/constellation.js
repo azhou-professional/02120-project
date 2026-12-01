@@ -3,6 +3,7 @@
 // this file keeps the list, the colours and the labels, and draws the controls.
 
 import { drawThumb, spin } from "./thumbs.js";
+import { lockIcon } from "./queued.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -156,8 +157,8 @@ export function initConstellation(api, hooks) {
   // Colour pickers: a group's colour applies to all its satellites (their own colours are cleared);
   // a satellite's colour applies to that satellite only. `live` = while the picker is still open:
   // update the globe and plots but do not redraw the list (that would close the picker).
+  // Colours work during a Monte Carlo run too: they change only the picture, never the run.
   function setGroupColor(id, color, live) {
-    if (locked) return;
     const g = groups.find((x) => x.id === id);
     if (!g) return;
     g.color = color;
@@ -165,7 +166,7 @@ export function initConstellation(api, hooks) {
     live ? (sync(), hooks.onChange()) : changed();
   }
   function setSatColor(i, color, live) {
-    if (locked || !sats[i]) return;
+    if (!sats[i]) return;
     sats[i].color = color;
     live ? (sync(), hooks.onChange()) : changed();
   }
@@ -245,8 +246,11 @@ export function initConstellation(api, hooks) {
 
   function render() { if (!$("add-dialog").hidden) renderCards(); renderList(); applyLock(); }
 
-  // While locked every control is disabled (and the Add dialog closed); unlocking brings back the forms' own state.
-  const lockable = () => [...$("tab-cs").querySelectorAll("input, button"), ...$("add-dialog").querySelectorAll("input, button")];
+  // While locked every control is disabled (and the Add dialog closed), except the list's colour pickers;
+  // unlocking brings back the forms' own state.
+  const lockable = () => [...$("tab-cs").querySelectorAll("input:not([data-act$='-color']), button"),
+                          ...$("add-dialog").querySelectorAll("input, button")];
+  $("cs-lock-note").prepend(lockIcon("Locked while a Monte Carlo run is in progress"));
   function applyLock() {
     if (locked) lockable().forEach((el) => { el.disabled = true; });
   }

@@ -32,6 +32,9 @@ it, browsers keep old copies of JavaScript files, so a code change can look like
 python -m pytest
 ```
 
+`tests/test_browser.py` opens the page in headless Chrome. It needs Chrome (or Chromium) and internet access
+(Pyodide and Three.js load from a CDN); without them it is skipped. To leave it out: `python -m pytest -m "not browser"`.
+
 ## How it works
 
 All science is in Python (numpy), running in the browser through Pyodide. JavaScript only draws and
@@ -137,7 +140,10 @@ The tests (`python -m pytest`) include:
   the Moon brightness grid: the cell averaging, the lookup rule, and dark maria against bright highlands;
 - the Learning tab: every number marked `data-check` in its worked examples is recomputed from the code and must be
   the code's value correctly rounded to the decimals shown (and no marked number may lack a check);
-- Monte Carlo: the vectorized batch agrees with the scalar calculation, area-uniform sampling, seed reproducibility, hand-computed summary statistics, and agreement with the analytic expected number of satellites in view within statistical error.
+- Monte Carlo: the vectorized batch agrees with the scalar calculation, area-uniform sampling, seed reproducibility, hand-computed summary statistics, and agreement with the analytic expected number of satellites in view within statistical error;
+- the web page in a real browser: the on/off switches, and changes made during a Monte Carlo run (receiver, speed,
+  valley and wall angle, run settings) being queued with a warning, leaving the running view alone, and taking effect
+  when the run ends; the date, time and satellite list staying locked except for colours.
 
 ## Comparison with published data (Stage 5)
 

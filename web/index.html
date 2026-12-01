@@ -11,7 +11,7 @@
     --accent: #4fc3f7;
     --on: #f7d74f;      /* switch "on": split complement of --accent (hue +210°), 11.9:1 on --panel */
     --on-ink: #06222e;  /* knob drawn on --on */
-    --warn: #ffb74d;    /* warnings (queued changes), 9.8:1 on --panel */
+    --warn: #ffb74d;    /* warnings: queued changes, out-of-spec values; 9.8:1 on --panel */
   }
   * { box-sizing: border-box; }
   button, input, select, progress { border-radius: 0; }     /* square corners everywhere (circles set 50% below) */
@@ -96,12 +96,12 @@
   table.cmp td, table.cmp th { font-size: 11.5px; }
   table.cmp tr[data-week] { cursor: pointer; }
   table.cmp tr.sel td { background: #1f2a36; }
-  td.ok { color: #9ccc65; } td.off { color: #ffb74d; }
+  td.ok { color: #9ccc65; } td.off { color: var(--warn); }
   #cmp-details { line-height: 1.5; }
   .why { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: 5px;
-         border-radius: 50%; border: 1px solid #ffb74d; color: #ffb74d; font-size: 10px; font-weight: 700;
+         border-radius: 50%; border: 1px solid var(--warn); color: var(--warn); font-size: 10px; font-weight: 700;
          line-height: 1; cursor: help; vertical-align: 0; }
-  .why:hover, .why:focus { background: #ffb74d; color: var(--bg); outline: none; }
+  .why:hover, .why:focus { background: var(--warn); color: var(--bg); outline: none; }
   #cmp-why-tip { position: fixed; z-index: 20; width: 320px; max-width: calc(100vw - 16px); background: rgba(23, 29, 37, .98);
                  border: 1px solid var(--line); padding: 8px 10px; font-size: 12px; line-height: 1.45;
                  box-shadow: 0 2px 12px rgba(0, 0, 0, .5); pointer-events: none; }
@@ -132,6 +132,7 @@
     input.switch, input.switch::before { transition: none; }
   }
   .q-lock { color: var(--muted); flex: none; }
+  .msg > .q-lock { margin-right: 5px; vertical-align: -1px; }
   .queued { color: var(--warn); font-size: 12px; margin: 2px 0 6px; }
   .queued:empty { margin: 0; }
   input:disabled, button:disabled { opacity: .5; cursor: not-allowed; }
@@ -277,6 +278,7 @@
     <h2>Receiver</h2>
     <div class="row"><label for="lat">Lat (°)</label><input id="lat" type="number" step="0.1" min="-90" max="90" value="40.44"></div>
     <div class="row"><label for="lon">Lon (°)</label><input id="lon" type="number" step="0.1" min="-180" max="180" value="-79.94"></div>
+    <div class="queued" id="live-queued" role="status"></div>
 
     <h2>Time</h2>
     <div class="row"><label for="date">Date</label><input id="date" type="date" value="2026-01-01"></div>
@@ -292,6 +294,8 @@
         <option value="3000">3000×</option>
       </select>
     </div>
+    <div class="queued" id="speed-queued" role="status"></div>
+    <div class="msg" id="time-lock-note" hidden>The date, time and Play follow the run's trials until it ends.</div>
 
     <h2>Results (elevation mask <span id="mask">0</span>°)</h2>
     <div id="readout">
@@ -328,9 +332,8 @@
         <select id="mc-dop"><option value="gdop">GDOP</option><option value="pdop" selected>PDOP</option>
           <option value="hdop">HDOP</option><option value="vdop">VDOP</option><option value="tdop">TDOP</option></select></div>
       <div class="row"><label for="mc-window">Window (days)</label><input id="mc-window" type="number" min="0.01" max="36500" step="any" value="365"></div>
-      <div class="row"><label class="chk"><input id="mc-lcm" type="checkbox" class="switch" role="switch"> Use the common repeat period of the satellites (approximate LCM)</label>
-        <svg class="q-lock" id="mc-lcm-lock" hidden viewBox="0 0 12 14" width="11" height="13" role="img" aria-label="This run keeps its setting. A change here applies when the run ends."><title>This run keeps its setting. A change here applies when the run ends.</title><rect x="1" y="6" width="10" height="8" fill="currentColor"/><path d="M3.2 6V4.2a2.8 2.8 0 0 1 5.6 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
-      <div class="queued" id="mc-lcm-queued" role="status"></div>
+      <div class="row"><label class="chk"><input id="mc-lcm" type="checkbox" class="switch" role="switch"> Use the common repeat period of the satellites (approximate LCM)</label></div>
+      <div class="queued" id="mc-queued" role="status"></div>
       <div class="msg" id="mc-window-info"></div>
 
       <h2>Show trials on the globe</h2>
@@ -381,7 +384,7 @@
     </section>
 
     <section id="tab-cs" hidden>
-      <div class="msg err" id="cs-lock-note" hidden>Locked while a Monte Carlo run is in progress.</div>
+      <div class="msg" id="cs-lock-note" hidden>Adding, removing and switching satellites on or off is locked while a Monte Carlo run is in progress, because the run uses this list. Colours can still be changed.</div>
       <div class="sub">The satellites used everywhere: the Live tab, the sky plot and the Monte Carlo. All of them share one receiver clock, so any 4 in view give a position fix. Click a satellite on the globe to switch it off or on.</div>
 
       <div class="row"><button id="cs-open-add">Add satellites…</button></div>
@@ -394,12 +397,11 @@
       <div class="sub">A receiver at the bottom of a cone-shaped valley: the walls rise to the same angle in every
         direction, so any satellite lower than that angle is hidden. Used by the Live view and the Monte Carlo.
         On the globe, sight lines to hidden satellites are drawn red and dashed.</div>
-      <div class="row"><label class="chk"><input id="tr-on" type="checkbox" class="switch" role="switch"> Valley / obstacles</label>
-        <svg class="q-lock" id="tr-on-lock" hidden viewBox="0 0 12 14" width="11" height="13" role="img" aria-label="This run keeps its setting. A change here applies when the run ends."><title>This run keeps its setting. A change here applies when the run ends.</title><rect x="1" y="6" width="10" height="8" fill="currentColor"/><path d="M3.2 6V4.2a2.8 2.8 0 0 1 5.6 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
-      <div class="queued" id="tr-on-queued" role="status"></div>
+      <div class="row"><label class="chk"><input id="tr-on" type="checkbox" class="switch" role="switch"> Valley / obstacles</label></div>
       <div class="row"><label for="tr-angle">Wall angle (°)</label>
         <input id="tr-angle" type="range" min="0" max="80" step="1" value="20" disabled>
         <input id="tr-angle-num" type="number" min="0" max="80" step="0.5" value="20" disabled></div>
+      <div class="queued" id="tr-queued" role="status"></div>
       <svg id="tr-diagram" viewBox="0 0 300 140" role="img" aria-label="Side view of the valley"></svg>
       <div class="msg" id="tr-msg"></div>
     </section>
